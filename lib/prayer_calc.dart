@@ -68,8 +68,17 @@ const List<PrayerPlace> kCities = [
   PrayerPlace('New York', 'نيويورك', 40.7128, -74.0060, 'NorthAmerica'),
 ];
 
+/// Egypt calibration: inside Egypt the Egyptian method is tuned to the
+/// times Egyptians actually follow (the AlMosaly app): Fajr from a 20°
+/// sun angle instead of the library's 19.5°, Isha stays at 17.5°, and
+/// Dhuhr loses the extra minute the library's Egyptian preset adds.
+/// Outside Egypt the library parameters stand as they are, so the
+/// Sudanese cities that also use this method keep their usual times.
+bool _inEgypt(double lat, double lng) => lat >= 22 && lat <= 31.9 && lng >= 24.9 && lng <= 36;
+
 CalculationParameters _params(Map<String, dynamic> settings) {
   final CalculationParameters p;
+  var egyptianMethod = false;
   switch ((settings['method'] ?? 'Egyptian').toString()) {
     case 'UmmAlQura':
       p = CalculationMethod.umm_al_qura.getParameters();
@@ -98,10 +107,24 @@ CalculationParameters _params(Map<String, dynamic> settings) {
     case 'MoonsightingCommittee':
       p = CalculationMethod.moon_sighting_committee.getParameters();
       break;
+    case 'Egyptian':
+      p = CalculationMethod.egyptian.getParameters();
+      egyptianMethod = true;
+      break;
     default:
       p = CalculationMethod.egyptian.getParameters();
+      egyptianMethod = true;
   }
   p.madhab = settings['madhab'] == 'hanafi' ? Madhab.hanafi : Madhab.shafi;
+  if (egyptianMethod) {
+    final lat = (settings['lat'] as num?)?.toDouble() ?? kCities[0].lat;
+    final lng = (settings['lng'] as num?)?.toDouble() ?? kCities[0].lng;
+    if (_inEgypt(lat, lng)) {
+      p.fajrAngle = 20;
+      p.ishaAngle = 17.5;
+      p.methodAdjustments.dhuhr = 0;
+    }
+  }
   return p;
 }
 
@@ -114,13 +137,24 @@ Map<String, DateTime> prayerTimesFor(Map<String, dynamic> settings, [DateTime? d
     DateComponents.from(date ?? DateTime.now()),
     _params(settings),
   );
+  // The user's own per-prayer fine adjustment, in minutes (the same
+  // 'adjust' map the React edition's Prayer page writes).
+  final adjust = settings['adjust'];
+  DateTime shift(DateTime time, String id) {
+    if (adjust is Map) {
+      final m = (adjust[id] as num?)?.toInt() ?? 0;
+      if (m != 0) return time.add(Duration(minutes: m));
+    }
+    return time;
+  }
+
   return {
-    'fajr': t.fajr,
+    'fajr': shift(t.fajr, 'fajr'),
     'sunrise': t.sunrise,
-    'dhuhr': t.dhuhr,
-    'asr': t.asr,
-    'maghrib': t.maghrib,
-    'isha': t.isha,
+    'dhuhr': shift(t.dhuhr, 'dhuhr'),
+    'asr': shift(t.asr, 'asr'),
+    'maghrib': shift(t.maghrib, 'maghrib'),
+    'isha': shift(t.isha, 'isha'),
   };
 }
 
