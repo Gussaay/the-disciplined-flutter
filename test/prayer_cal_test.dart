@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:the_disciplined/prayer_calc.dart';
 
 void main() {
-  test('Egypt calibration: tuned inside Egypt, library times elsewhere', () {
+  test('Egypt calibration: the Egyptian method is tuned wherever used', () {
     final date = DateTime(2026, 1, 15);
     PrayerTimes stock(double lat, double lng) => PrayerTimes(
           Coordinates(lat, lng),
@@ -21,15 +21,17 @@ void main() {
         const Duration(minutes: -1));
     expect(cairo['isha']!.difference(sCairo.isha), Duration.zero);
 
-    // Khartoum uses the same method but is outside Egypt: unchanged.
+    // Khartoum is outside Egypt but uses the same method: tuned the same
+    // way (no bounds filter — Easy's call, 2026-11-29).
     final khartoum = prayerTimesFor(
         {'lat': 15.5007, 'lng': 32.5599, 'method': 'Egyptian'}, date);
     final sKhartoum = stock(15.5007, 32.5599);
-    expect(khartoum['fajr'], sKhartoum.fajr);
-    expect(khartoum['dhuhr'], sKhartoum.dhuhr);
+    expect(khartoum['fajr']!.isBefore(sKhartoum.fajr), isTrue);
+    expect(khartoum['dhuhr']!.difference(sKhartoum.dhuhr),
+        const Duration(minutes: -1));
+    expect(khartoum['isha']!.difference(sKhartoum.isha), Duration.zero);
     expect(khartoum['asr'], sKhartoum.asr);
     expect(khartoum['maghrib'], sKhartoum.maghrib);
-    expect(khartoum['isha'], sKhartoum.isha);
   });
 
   test('a manual adjustment shifts that prayer only', () {

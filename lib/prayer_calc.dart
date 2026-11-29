@@ -68,13 +68,12 @@ const List<PrayerPlace> kCities = [
   PrayerPlace('New York', 'نيويورك', 40.7128, -74.0060, 'NorthAmerica'),
 ];
 
-/// Egypt calibration: inside Egypt the Egyptian method is tuned to the
-/// times Egyptians actually follow (the AlMosaly app): Fajr from a 20°
-/// sun angle instead of the library's 19.5°, Isha stays at 17.5°, and
-/// Dhuhr loses the extra minute the library's Egyptian preset adds.
-/// Outside Egypt the library parameters stand as they are, so the
-/// Sudanese cities that also use this method keep their usual times.
-bool _inEgypt(double lat, double lng) => lat >= 22 && lat <= 31.9 && lng >= 24.9 && lng <= 36;
+/// Egypt calibration: the Egyptian method is tuned to the times people
+/// actually follow (the AlMosaly app): Fajr from a 20° sun angle instead
+/// of the library's 19.5°, Isha stays at 17.5°, and Dhuhr loses the extra
+/// minute the library's Egyptian preset adds. The tuning applies wherever
+/// the Egyptian method is used (Easy removed the Egypt-only bounds filter
+/// on 2026-11-29), so the Sudanese cities on this method get it too.
 
 CalculationParameters _params(Map<String, dynamic> settings) {
   final CalculationParameters p;
@@ -117,13 +116,9 @@ CalculationParameters _params(Map<String, dynamic> settings) {
   }
   p.madhab = settings['madhab'] == 'hanafi' ? Madhab.hanafi : Madhab.shafi;
   if (egyptianMethod) {
-    final lat = (settings['lat'] as num?)?.toDouble() ?? kCities[0].lat;
-    final lng = (settings['lng'] as num?)?.toDouble() ?? kCities[0].lng;
-    if (_inEgypt(lat, lng)) {
-      p.fajrAngle = 20;
-      p.ishaAngle = 17.5;
-      p.methodAdjustments.dhuhr = 0;
-    }
+    p.fajrAngle = 20;
+    p.ishaAngle = 17.5;
+    p.methodAdjustments.dhuhr = 0;
   }
   return p;
 }
